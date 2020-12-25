@@ -1,0 +1,295 @@
+## Main Components
+
+```
+                                                                   Live2DModel
+                                                                        |
+                       __________________________________________ InternalModel __________________________________________________
+                       |                     |                          |                          |                             |
+Abstraction:      (core model)          ModelSettings             MotionManager             ExpressionManager             FocusController
+                  |                     |                         |                         |
+Cubism 2:         |-Live2DModelWebGL    |-Cubism2ModelSettings    |-Cubism2MotionManager    |-Cubism2ExpressionManager
+                  |                     |                         |                         |
+Cubism 4:         |-CubismModel         |-Cubism4ModelSettings    |-Cubism4MotionManager    |-Cubism4ExpressionManager
+```
+
+## Creating Model
+
+WIP
+
+## Updating Model
+
+To make a Live2D model "live", it needs be updated with a delta time, which is the time elapsed from last frame to this
+frame, in milliseconds.
+
+#### Automatically
+
+When a full build of PixiJS is imported and assigned to `window.PIXI`, each model will be automatically updated
+using `window.PIXI.Ticker.shared`.
+
+```js
+import * as PIXI from 'pixi.js';
+
+window.PIXI = PIXI;
+```
+
+Otherwise, you can manually register the `Ticker` to achieve automatic updating.
+
+```js
+import { Application } from '@pixi/app';
+import { Ticker, TickerPlugin } from '@pixi/ticker';
+
+Application.registerPlugin(TickerPlugin);
+Live2DModel.registerTicker(Ticker);
+```
+
+#### Manually
+
+To manually update the model, you need to first disable the `autoUpdate` option, and then call `model.update()` every
+tick.
+
+```javascript
+import { Ticker } from '@pixi/ticker';
+
+const model = await Live2DModel.from('shizuku.model.json', { autoUpdate: false });
+
+const ticker = new Ticker();
+
+ticker.add(() => model.update(ticker.elapsedMS));
+```
+
+When you're using the `requestAnimationFrame()` instead:
+
+```js
+const model = await Live2DModel.from('shizuku.model.json', { autoUpdate: false });
+
+let then = performance.now();
+
+function tick(now) {
+    model.update(now - then);
+
+    then = now;
+
+    requestAnimationFrame(tick);
+}
+
+requestAnimationFrame(tick);
+```
+
+## Interacting
+
+There are two basic interactions on a Live2D model:
+
+- Focusing: the Live2D character will look at the cursor.
+- Tapping: handles the `pointerdown` event, then emits a `hit` event when any of the defined hit areas is tapped on.
+
+  The `hit` event comes with an array of the names of *hit* hit areas.
+  ```js
+  model.on('hit', hitAreaNames => {
+      if (hitAreaNames.includes('body')) {
+          console.log('hit body');
+      }
+  });
+  ```
+  See [Collision Detection](http://sites.cybernoids.jp/cubism_e/modeler/models/collision/placement) for more
+  information.
+
+#### Automatically
+
+When a full build of PixiJS is imported, the above interactions will be automatically set up.
+
+```js
+import * as PIXI from 'pixi.js';
+```
+
+Otherwise, you can manually register Pixi's interaction plugin.
+
+```js
+import { Renderer } from '@pixi/core';
+import { InteractionManager } from '@pixi/interaction';
+
+Renderer.registerPlugin('interaction', InteractionManager);
+```
+
+#### Manually
+
+If you don't want the default behaviour, you can disable the `autoInteract` option, then manually call the interaction
+methods.
+
+```js
+const model = await Live2DModel.from('shizuku.model.json', { autoInteract: false });
+
+canvasElement.addEventListener('pointermove', event => model.focus(event.clientX, event.clientY));
+
+canvasElement.addEventListener('pointerdown', event => model.tap(event.clientX, event.clientY));
+```
+
+## Motion
+
+Motions are managed by the `MotionManager` of each model.
+
+#### Starting motions
+
+```js
+// start the first motion in the "tap_body" group
+model.motion('tap_body', 0);
+
+// when the index is omitted, it starts a random motion in given group
+model.motion('tap_body');
+
+// the two calls above are shorthands of these methods
+model.internalModel.motionManager.startMotion('tap_body', 0);
+model.internalModel.motionManager.startRandomMotion('tap_body');
+```
+
+#### Priority
+
+A motion will be started as one of these priorities: `IDLE`, `NORMAL` and `FORCE`.
+
+- `IDLE`: Low priority. A Live2D model will typically have a set of idle motions, they will be automatically played when
+  there's no other motion playing.
+- `NORMAL`: Medium priority. This is the default value if you don't provide one.
+- `FORCE`: High priority. This makes sure that the motion will **always** be played, regardless of the current priority.
+
+There's also a `NONE` priority which cannot be assigned to a motion, it's used to state that this model is not playing
+any motion.
+
+```js
+import { MotionPriority } from 'pixi-live2d-display';
+
+model.motion('tap_body', 0, MotionPriority.NORMAL);
+
+model.motion('tap_body', undefined, MotionPriority.NORMAL);
+```
+
+When a motion has been requested, and been approved to play, but meanwhile there's already a playing motion, it will not
+immediately take the place of the current motion, instead it **reserves** the place and starts to load. The current
+motion will keep playing until the reserved motion has finished loading.
+
+That said, the actual rules are more complicated, see the [State-transition Table](#state-transition-table) section for
+all the cases.
+
+#### Sound
+
+If a sound file is specified within a motion definition, it'll be played when this motion starts.
+
+During this action, you can take control of all the created `<audio>` elements in `SoundManager`, like setting a global
+volume.
+
+```js
+import { SoundManager } from 'pixi-live2d-display';
+
+SoundManager.volume = 0.5;
+```
+
+To handle the audios separately, you can listen to the `motionStart` event.
+
+```js
+model.internalModel.motionManager.on('motionStart', (group, index, audio) => {
+    if (audio) {
+        // assume that you've implemented a feature to show subtitles
+        showSubtitle(group, index);
+
+        audio.addEventListener('ended', () => dismissSubtitle());
+    }
+});
+```
+
+#### Motion Sync
+
+There are two parallel tasks while attempting to start a motion with sound:
+
+- Load the motion file, then play it
+- Load the sound file, then play it
+
+Typically, the playbacks of motion and its sound are supposed to start at the same time, that's what motion sync does -
+it defers the playbacks until the motion and sound have both been loaded.
+
+This feature can be toggled via [global config](#global-config), by default it's enabled.
+
+#### State-transition Table
+
+This table specifies which motion will finally be played when attempting to start a motion in a particular situation,
+assuming that the loading will never fail and will be finished in a relatively short time.
+
+<table>
+<tr><td rowspan="2">When: :point_down:</td><th colspan="4">Start motion C as:</th></tr>
+<tr>
+<th><code>NONE</code></th>
+<th><code>IDLE</code></th>
+<th><code>NORMAL</code></th>
+<th><code>FORCE</code></th>
+</tr>
+<tr>
+<td>Playing none 
+<br>Reserved none </td>
+<td align="center">none</td><td align="center">C</td><td align="center">C</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing A  as <code>IDLE</code> 
+<br>Reserved none </td>
+<td align="center">A</td><td align="center">A</td><td align="center">C</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing A  as <code>NORMAL</code> 
+<br>Reserved none </td>
+<td align="center">A</td><td align="center">A</td><td align="center">A</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing A  as <code>FORCE</code> 
+<br>Reserved none </td>
+<td align="center">A</td><td align="center">A</td><td align="center">A</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing A  as <code>IDLE</code> 
+<br>Reserved B  as <code>NORMAL</code> </td>
+<td align="center">B</td><td align="center">B</td><td align="center">B</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing A  as <code>NORMAL</code> 
+<br>Reserved B  as <code>FORCE</code> </td>
+<td align="center">B</td><td align="center">B</td><td align="center">B</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing A  as <code>FORCE</code> 
+<br>Reserved B  as <code>FORCE</code> </td>
+<td align="center">B</td><td align="center">B</td><td align="center">B</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing none 
+<br>Reserved B  as <code>IDLE</code> </td>
+<td align="center">B</td><td align="center">B</td><td align="center">C</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing none 
+<br>Reserved B  as <code>FORCE</code> </td>
+<td align="center">B</td><td align="center">B</td><td align="center">B</td><td align="center">C</td>
+</tr>
+<tr>
+<td>Playing none 
+<br>Reserved B  as <code>FORCE</code> </td>
+<td align="center">B</td><td align="center">B</td><td align="center">B</td><td align="center">C</td>
+</tr>
+</table>
+
+## Expression
+
+Expressions are managed by `ExpressionManager` in `MotionManager`.
+
+```javascript
+model.internalModel.motionManager.expressionManager.setRandomExpression();
+```
+
+### Global Config
+
+```js
+import { config } from 'pixi-live2d-display';
+
+// log level
+config.logLevel = config.LOG_LEVEL_WARNING;
+
+// play sound for motions
+config.sound = true;
+
+// defer motion and corresponding sound until both are loaded 
+config.motionSync = true;
+```
