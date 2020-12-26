@@ -1,27 +1,145 @@
-## Main Components
+# Main Components
 
+<pre><sub>                                                                 Live2DModel
+                                                                      |
+                      _________________________________________ InternalModel _________________________________________________
+                     /                     |                          |                          |                             \
+Abstraction:    (core model)          ModelSettings             MotionManager             ExpressionManager             FocusController
+                |                     |                         |                         |
+Cubism 2:       |-Live2DModelWebGL    |-Cubism2ModelSettings    |-Cubism2MotionManager    |-Cubism2ExpressionManager
+                |                     |                         |                         |
+Cubism 4:       |-CubismModel         |-Cubism4ModelSettings    |-Cubism4MotionManager    |-Cubism4ExpressionManager</sub></pre>
+
+# Creating a Model
+
+Models are created by a static method: `Live2DModel.from(source, options)`.
+
+### Source
+
+The source can be one of these three types:
+
+1. A URL of the model settings file, which typically ends with `.model.json` (Cubism 2) or `.model3.json` (Cubism 3 and
+   4).
+
+```js
+const model = await Live2DModel.from('path/to/shizuku.model.json');
 ```
-                                                                   Live2DModel
-                                                                        |
-                       __________________________________________ InternalModel __________________________________________________
-                       |                     |                          |                          |                             |
-Abstraction:      (core model)          ModelSettings             MotionManager             ExpressionManager             FocusController
-                  |                     |                         |                         |
-Cubism 2:         |-Live2DModelWebGL    |-Cubism2ModelSettings    |-Cubism2MotionManager    |-Cubism2ExpressionManager
-                  |                     |                         |                         |
-Cubism 4:         |-CubismModel         |-Cubism4ModelSettings    |-Cubism4MotionManager    |-Cubism4ExpressionManager
+
+2. A JSON object of the model settings. However, you'll still need to specify the URL by assigning it to the `url`
+   property of the JSON object, this approach is the same for all Cubism versions.
+
+```js
+const url = 'path/to/shizuku.model.json'
+const json = await loadJSON(url);
+
+json.url = url;
+
+const model = await Live2DModel.from(json);
 ```
 
-## Creating Model
+3. An instance of `ModelSettings`. Specifically, either `Cubism2ModelSettings` or `Cubism4ModelSettings`.
 
-WIP
+```js
+const url = 'path/to/shizuku.model.json'
+const json = await loadJSON(url);
 
-## Updating Model
+json.url = url;
+
+const settings = new Cubism2ModelSettings(json);
+const model = await Live2DModel.from(settings);
+```
+
+You've probably noticed that the URL is always required, that's true, because a URL is essential to resolve the resource
+files of a model. For example, in a model with the URL `foo/bar.model.json`, the texture image `textures/01.png` will be
+resolved to `foo/textures/01.png`.
+
+### Synchronous Creation
+
+In case you want to participate in the creation, there's a synchronous creation
+method: `Live2DModel.fromSync(source, options)`.
+
+This method immediately returns a `Live2DModel` instance, whose resources have not been loaded. That means you **can't**
+manipulate or render this model - until the `load` event has been emitted.
+
+```js
+// no `await` here as it's not a promise
+const model = Live2DModel.fromSync('shizuku.model.json');
+
+// these will cause errors!
+// app.stage.addChild(model);
+// model.motion('tap_body');
+
+model.once('load', () => {
+    // now it's safe
+    app.stage.addChild(model);
+    model.motion('tap_body');
+});
+```
+
+With this method, you're able to do extra works when certain resources have been loaded.
+
+```js
+const model = Live2DModel.fromSync('shizuku.model.json');
+
+model.once('settingsJSONLoaded', json => {
+    // customize the layout before the are applied to the model
+    Object.assign(json, {
+        layout: {
+            width: 2,
+            height: 2
+        }
+    });
+});
+
+model.once('settingsLoaded', settings => {
+    // set another URL to the model
+    settings.url = 'path/to/model';
+});
+```
+
+When all the essential resources have been loaded, a `ready` event is emitted. If you want the model to show up as soon
+as possible, you can render the model safely at this moment.
+
+After that, when all the resources - including the optional resources - have been loaded, the `load` event is emitted.
+The behaviors of `ready` and `load` events are pretty much like jQuery's `$(document).ready()` and the `window.onload()`
+.
+
+```js
+const model = Live2DModel.fromSync('shizuku.model.json');
+
+model.once('ready', () => {
+    // it's also safe to do these now, though not recommended because
+    // a model will typically look weird when rendered without optional resources 
+    app.stage.addChild(model);
+    model.motion('tap_body');
+});
+```
+
+Here's the creation procedure and all the emitted events. (Really took me a while to draw this!)
+
+<pre><sub>                                                                               Live2DModel
+                                                                                    ^
+                                                                                    |
+                   Live2DModel.fromSync(source)                                  "load"
+                 ______________|________________                              ______|______
+                /              |                \                            /             \
+               v               v                 v                          |             "ready"
+            (source)        (source)          (source)     ________________ | ______________|______________________________
+               |               |                 |        /            _____|_____                   |                     \
+               v               v                 v       |            /           \                  |                      |
+artifacts:    URL         settingsJSON          ModelSettings       Pose         Physics          Texture[]            InternalModel
+               |           ^         \           ^        \          ^             ^                  ^                      ^
+               |          /           \          |         \         |            /                   |                      |
+events:        | "settingsJSONLoaded"  \  "settingsLoaded"  \  "poseLoaded"  "physicsLoaded"  "textureLoaded"          "modelLoaded"
+               v        /               v        |           v       |          /                     |                      |
+middlewares:  urlToJSON()     ~~>     jsonToSettings()   ~~>   setupOptionals()      ~~>      setupLive2DModel() ~~> createInternalModel()</sub></pre>
+
+# Updating a Model
 
 To make a Live2D model "live", it needs be updated with a delta time, which is the time elapsed from last frame to this
 frame, in milliseconds.
 
-#### Automatically
+### Automatically
 
 When a full build of PixiJS is imported and assigned to `window.PIXI`, each model will be automatically updated
 using `window.PIXI.Ticker.shared`.
@@ -42,7 +160,7 @@ Application.registerPlugin(TickerPlugin);
 Live2DModel.registerTicker(Ticker);
 ```
 
-#### Manually
+### Manually
 
 To manually update the model, you need to first disable the `autoUpdate` option, and then call `model.update()` every
 tick.
@@ -75,7 +193,7 @@ function tick(now) {
 requestAnimationFrame(tick);
 ```
 
-## Interacting
+# Interacting
 
 There are two basic interactions on a Live2D model:
 
@@ -93,7 +211,7 @@ There are two basic interactions on a Live2D model:
   See [Collision Detection](http://sites.cybernoids.jp/cubism_e/modeler/models/collision/placement) for more
   information.
 
-#### Automatically
+### Automatically
 
 When a full build of PixiJS is imported, the above interactions will be automatically set up.
 
@@ -110,7 +228,7 @@ import { InteractionManager } from '@pixi/interaction';
 Renderer.registerPlugin('interaction', InteractionManager);
 ```
 
-#### Manually
+### Manually
 
 If you don't want the default behaviour, you can disable the `autoInteract` option, then manually call the interaction
 methods.
@@ -123,11 +241,11 @@ canvasElement.addEventListener('pointermove', event => model.focus(event.clientX
 canvasElement.addEventListener('pointerdown', event => model.tap(event.clientX, event.clientY));
 ```
 
-## Motion
+# Motion
 
 Motions are managed by the `MotionManager` of each model.
 
-#### Starting motions
+### Starting motions
 
 ```js
 // start the first motion in the "tap_body" group
@@ -136,12 +254,12 @@ model.motion('tap_body', 0);
 // when the index is omitted, it starts a random motion in given group
 model.motion('tap_body');
 
-// the two calls above are shorthands of these methods
+// the above calls are shorthands of these methods
 model.internalModel.motionManager.startMotion('tap_body', 0);
 model.internalModel.motionManager.startRandomMotion('tap_body');
 ```
 
-#### Priority
+### Priority
 
 A motion will be started as one of these priorities: `IDLE`, `NORMAL` and `FORCE`.
 
@@ -168,7 +286,7 @@ motion will keep playing until the reserved motion has finished loading.
 That said, the actual rules are more complicated, see the [State-transition Table](#state-transition-table) section for
 all the cases.
 
-#### Sound
+### Sound
 
 If a sound file is specified within a motion definition, it'll be played when this motion starts.
 
@@ -194,7 +312,7 @@ model.internalModel.motionManager.on('motionStart', (group, index, audio) => {
 });
 ```
 
-#### Motion Sync
+### Motion Sync
 
 There are two parallel tasks while attempting to start a motion with sound:
 
@@ -206,7 +324,7 @@ it defers the playbacks until the motion and sound have both been loaded.
 
 This feature can be toggled via [global config](#global-config), by default it's enabled.
 
-#### State-transition Table
+### State-transition Table
 
 This table specifies which motion will finally be played when attempting to start a motion in a particular situation,
 assuming that the loading will never fail and will be finished in a relatively short time.
@@ -271,25 +389,39 @@ assuming that the loading will never fail and will be finished in a relatively s
 </tr>
 </table>
 
-## Expression
+# Expression
 
 Expressions are managed by `ExpressionManager` in `MotionManager`.
 
+If the model has no expression defined in the model settings, the `ExpressionManager` will not be created.
+
 ```javascript
+// apply the first expression
+model.expression(0);
+
+// apply the expression named "smile"
+model.expression('smile');
+
+// when the argument is omitted, it applies a random expression
+model.expression();
+
+// the above calls are shorthands of these methods
+model.internalModel.motionManager.expressionManager.setExpression(0);
+model.internalModel.motionManager.expressionManager.setExpression('smile');
 model.internalModel.motionManager.expressionManager.setRandomExpression();
 ```
 
-### Global Config
+### Global Configs
 
 ```js
 import { config } from 'pixi-live2d-display';
 
 // log level
-config.logLevel = config.LOG_LEVEL_WARNING;
+config.logLevel = config.LOG_LEVEL_WARNING; // LOG_LEVEL_VERBOSE, LOG_LEVEL_ERROR, LOG_LEVEL_NONE
 
 // play sound for motions
 config.sound = true;
 
-// defer motion and corresponding sound until both are loaded 
+// defer the playbacks of a motion and its sound until both are loaded
 config.motionSync = true;
 ```
