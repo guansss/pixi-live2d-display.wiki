@@ -1,0 +1,88 @@
+### New Structure
+
+Cubism 4 is finally supported!
+
+To support two versions of Cubism, the common code of their components had been extracted to several abstract classes
+and respective implementations.
+See [Main Components](https://github.com/guansss/pixi-live2d-display/wiki/Complete-Guide#main-components).
+
+### Model Creation
+
+Prior creation methods...
+
+```js
+Live2DModel.fromModelSettingsFile();
+Live2DModel.fromModelSettingsJSON();
+Live2DModel.fromModelSettings();
+Live2DModel.fromResources();
+```
+
+...has been merged into a single method:
+
+```js
+Live2DModel.from();
+```
+
+See [Creating a Model](https://github.com/guansss/pixi-live2d-display/wiki/Complete-Guide#creating-a-model).
+
+### Per-component Changes
+
+#### Live2DFactory (new)
+
+Newly added to handle the resource-loading tasks, including the ones from `MotionManager` and `ExpressionManager`.
+
+- Loads resources by native XHR and `PIXI.Texture.from()`, instead of `PIXI.Loader`
+- Allows `PIXI.Texture`s to be loaded from cache
+
+#### Live2DModel
+
+- Renamed `.internal` to `.internalModel`
+- Added synchronous creation method
+- Improved shorthands for starting motions and setting expressions
+- Fixed missing textures when they've been GCed
+- Now releases resources when being destroyed
+
+#### InternalModel (prior Live2DInternalModel)
+
+- Renamed `.matrix` to `.localTransform`
+- Renamed `.modelSettings` to `.settings`
+- Added `isHit()` to test a single hit area
+- Added `textureFlipY` to flag the value of `gl.UNPACK_FLIP_Y_WEBGL`
+
+#### ModelSettings
+
+- Renamed `.isModelSettingsJSON` to `.isValidJSON`
+- Renamed `.resolvePath` to `.resolveURL`
+- Now the `isValidJSON()` check only passes when the texture array contains only strings
+- No longer converts JSON keys to camel case
+
+#### MotionManager
+
+- Renamed `.modelSettings` to `.settings`
+- Added `motionStart` and `motionFinish` event
+- Added `motionPreload` option for motion preloading
+- Moved management of motion loading tasks to `Live2DFactory`
+- Now holds the queue manager as a property, instead of inheriting from it
+- No longer loads multiple motions in `loadMotion()`
+- Removed `coreModel`, instead the core model should be passed to the update method
+
+#### ExpressionManager
+
+- Renamed `.modelSettings` to `.settings`
+- Moved management of expression loading tasks to `Live2DFactory`
+- Now holds the queue manager as a property, instead of inheriting from it
+- No longer preloads expressions
+- Removed `coreModel`, instead the core model should be passed to the update method
+
+#### Live2DExpression
+
+- No longer accepts a core model in constructor
+
+### Other Changes
+
+- Now provides multiple bundles for each platform and each Cubism version
+- Changed JS output target to ES6
+- Type definitions of Cubism 2 model settings have been wrapped in `Cubism2Spec` namespace
+- Prior interaction setup has become `InteractionMixin` for `Live2DModel`
+- Added tool `HitAreaFrames` for debugging (only exported in browser builds)
+- Excluded private members in generated API docs
