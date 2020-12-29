@@ -25,7 +25,9 @@ Live2DModel.from();
 
 See [Creating a Model](https://github.com/guansss/pixi-live2d-display/wiki/Complete-Guide#creating-a-model).
 
-### Per-component Changes
+## Change Log
+
+### v0.3.0-beta
 
 #### Live2DFactory (new)
 
@@ -78,7 +80,7 @@ Newly added to handle the resource-loading tasks, including the ones from `Motio
 
 - No longer accepts a core model in constructor
 
-### Other Changes
+#### Other Changes
 
 - Now provides multiple bundles for each platform and each Cubism version
 - Changed JS output target to ES6
@@ -86,3 +88,11 @@ Newly added to handle the resource-loading tasks, including the ones from `Motio
 - Prior interaction setup has become `InteractionMixin` for `Live2DModel`
 - Added tool `HitAreaFrames` for debugging (only exported in browser builds)
 - Excluded private members in generated API docs
+
+### v0.3.0-beta.1 (*Unreleased*)
+
+- Added individual hitTest() method in Live2DModel
+- Improved visualization of HitAreaFrames
+- Changed MotionPreloadStrategy and MotionPriority to be enums
+- Fixed error when creating expression by a JSON without parameters
+- Fixed error when missing CubismClippingContext on rendering
