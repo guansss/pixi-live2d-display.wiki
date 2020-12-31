@@ -89,10 +89,23 @@ Newly added to handle the resource-loading tasks, including the ones from `Motio
 - Added tool `HitAreaFrames` for debugging (only exported in browser builds)
 - Excluded private members in generated API docs
 
-### v0.3.0-beta.1 (*Unreleased*)
+### v0.3.0-beta.1
 
-- Added individual hitTest() method in Live2DModel
-- Improved visualization of HitAreaFrames
-- Changed MotionPreloadStrategy and MotionPriority to be enums
+- Breaking change
+  - Changed `MotionPreloadStrategy` and `MotionPriority` to be `enum`s
+- Added individual `hitTest()` method in `Live2DModel`
+- Improved visualization of `HitAreaFrames`
 - Fixed error when creating expression by a JSON without parameters
-- Fixed error when missing CubismClippingContext on rendering
+- Fixed error when missing `CubismClippingContext` on rendering
+- Improved type definitions for inheritance of `Live2DModel`
+- Fixed error when the idle group is missing in model
+- Moved transformation calculation from `Live2DTransform` to `Live2DModel`
+- Fixed rotation and skew were not correctly being applied to Live2D
+- Bumped Pixi to v5.3.7
+- Fixed `createTexture()` rejects with `ErrorEvent` instead of `Error` on Pixi v5.3.0+
+- Added friendly warning when missing Cubism runtime
+- Added events while updating `InternalModel`: `beforeMotionUpdate`, `afterMotionUpdate`, `beforeModelUpdate`
+- Split update methods in `InternalModel`: `updateFocus()`, `updateNaturalMovements()`
+- Fixed issue with obsolete `PIXI.interaction` namespace on newer version of Pixi
+- Made `eyeBlink` optional in `Cubism2InternalModel`
+- Now supports rendering to render textures
