@@ -25,9 +25,11 @@ Live2DModel.from();
 
 See [Creating a Model](https://github.com/guansss/pixi-live2d-display/wiki/Complete-Guide#creating-a-model).
 
-## Change Log
+## Full Change Logs
 
 ### v0.3.0-beta
+
+There are many breaking changes, please be careful.
 
 #### Live2DFactory (new)
 
@@ -109,3 +111,22 @@ Newly added to handle the resource-loading tasks, including the ones from `Motio
 - Fixed issue with obsolete `PIXI.interaction` namespace on newer version of Pixi
 - Made `eyeBlink` optional in `Cubism2InternalModel`
 - Now supports rendering to render textures
+
+### v0.3.0-beta.2
+
+I will no longer convert the tenses in my commit messages... never mind. 
+
+- Breaking changes
+  - Do not allow omitting `url` property in settings JSON
+  - Improve methods relating to drawables in InternalModel
+    - `getHitArea(string)` -> `getDrawableBounds(number)`
+    - `getHitAreaVertices(number)` -> `getDrawableVertices(number)`
+    - Add `getDrawableIDs()`
+    - Add `getDrawableIndex()`
+- Clean up framework code
+- Fix incorrect value of `url` property in network error
+- Prevent MotionManager from starting idle motions when it's not fully idle
+- Fix `MotionManager.startRandomMotion()` tries to start motions that have already failed in loading
+- Fix resources are not correctly released when Live2DModel is being destroyed
+- Fix frozen process when having various cubism4 models at the same time
+- Export a `VERSION` string
