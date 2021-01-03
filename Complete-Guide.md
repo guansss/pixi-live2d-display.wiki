@@ -1,4 +1,27 @@
-# Main Components
+## Table of Contents
+
+- [Main Components](#main-components)
+- [Creating a Model](#creating-a-model)
+    * [Source](#source)
+    * [Synchronous Creation](#synchronous-creation)
+- [Updating a Model](#updating-a-model)
+    * [Automatically](#automatically)
+    * [Manually](#manually)
+- [Interacting](#interacting)
+    * [Automatically](#automatically-1)
+    * [Manually](#manually-1)
+- [Motion](#motion)
+    * [Idle Motions](#idle-motions)
+    * [Preloading](#preloading)
+    * [Starting motions](#starting-motions)
+    * [Priority](#priority)
+    * [Sound](#sound)
+    * [Motion Sync](#motion-sync)
+    * [State-transition Table](#state-transition-table)
+- [Expression](#expression)
+    * [Global Configs](#global-configs)
+
+## Main Components
 
 <pre><sub>                                                                 Live2DModel
                                                                       |
@@ -10,7 +33,7 @@ Cubism 2:       |-Live2DModelWebGL    |-Cubism2ModelSettings    |-Cubism2MotionM
                 |                     |                         |                         |
 Cubism 4:       |-CubismModel         |-Cubism4ModelSettings    |-Cubism4MotionManager    |-Cubism4ExpressionManager</sub></pre>
 
-# Creating a Model
+## Creating a Model
 
 Models are created by a static method: `Live2DModel.from(source, options)`.
 
@@ -82,7 +105,7 @@ With this method, you're able to do extra works when certain resources have been
 const model = Live2DModel.fromSync('shizuku.model.json');
 
 model.once('settingsJSONLoaded', json => {
-    // customize the layout before the are applied to the model
+    // customize the layout before they are applied to the model
     Object.assign(json, {
         layout: {
             width: 2,
@@ -134,7 +157,7 @@ events:        | "settingsJSONLoaded"  \  "settingsLoaded"  \  "poseLoaded"  "ph
                v        /               v        |           v       |          /                    |                  |
 middlewares:  urlToJSON()     ~~>     jsonToSettings()   ~~>   setupOptionals()   ~~>   setupLive2DModel() ~~> createInternalModel()</sub></pre>
 
-# Updating a Model
+## Updating a Model
 
 To make a Live2D model "live", it needs be updated with a delta time, which is the time elapsed from last frame to this
 frame, in milliseconds.
@@ -193,7 +216,7 @@ function tick(now) {
 requestAnimationFrame(tick);
 ```
 
-# Interacting
+## Interacting
 
 There are two basic interactions on a Live2D model:
 
@@ -208,8 +231,8 @@ There are two basic interactions on a Live2D model:
       }
   });
   ```
-  See [Collision Detection](http://sites.cybernoids.jp/cubism_e/modeler/models/collision/placement) for more
-  information.
+  See [Collision Detection](http://sites.cybernoids.jp/cubism_e/modeler/models/collision/placement) for more information
+  about the hit test.
 
 ### Automatically
 
@@ -241,9 +264,38 @@ canvasElement.addEventListener('pointermove', event => model.focus(event.clientX
 canvasElement.addEventListener('pointerdown', event => model.tap(event.clientX, event.clientY));
 ```
 
-# Motion
+## Motion
 
 Motions are managed by the `MotionManager` of each model.
+
+### Idle Motions
+
+When the model is not playing any motion, it's considered idle, and then its motion manager will randomly start an idle
+motion as the idle priority.
+
+Idle motions refer to the ones defined in a particular motion group: `"idle"` on Cubism 2, and `"Idle"` on Cubism 4. But
+you can specify another group according to the model's definition.
+
+```js
+model.internalModel.motionManager.groups.idle = 'main_idle';
+```
+
+### Preloading
+
+Motions can be preloaded to provide a seamless experience for users, but that may result in too many XHR requests that
+block the network.
+
+By default, only the idle motions will be preloaded. You can change this by setting the `motionPreload` option.
+
+```js
+import { MotionPreloadStrategy } from 'pixi-live2d-display';
+
+// MotionPreloadStrategy.ALL
+// MotionPreloadStrategy.IDLE
+// MotionPreloadStrategy.NONE
+
+const model = await Live2DModel.from('shizuku.model.json', { motionPreload: MotionPreloadStrategy.NONE });
+```
 
 ### Starting motions
 
@@ -268,8 +320,8 @@ A motion will be started as one of these priorities: `IDLE`, `NORMAL` and `FORCE
 - `NORMAL`: Medium priority. This is the default value if you don't provide one.
 - `FORCE`: High priority. This makes sure that the motion will **always** be played, regardless of the current priority.
 
-There's also a `NONE` priority which cannot be assigned to a motion, it's used to state that this model is not playing
-any motion.
+There's also a `NONE` priority which cannot be assigned to a motion, it's used to state that this model is currently not
+playing any motion.
 
 ```js
 import { MotionPriority } from 'pixi-live2d-display';
@@ -288,7 +340,7 @@ all the cases.
 
 ### Sound
 
-If a sound file is specified within a motion definition, it'll be played when this motion starts.
+If a sound file is specified within a motion definition, it'll be played when this motion starts to play.
 
 During this action, you can take control of all the created `<audio>` elements in `SoundManager`, like setting a global
 volume.
@@ -389,7 +441,7 @@ assuming that the loading will never fail and will be finished in a relatively s
 </tr>
 </table>
 
-# Expression
+## Expression
 
 Expressions are managed by `ExpressionManager` in `MotionManager`.
 
