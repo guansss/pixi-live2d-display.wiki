@@ -155,6 +155,9 @@ I will no longer convert the tenses in my commit messages... never mind.
   - Emit "destroy" event *before* destroying the instance
   - Return false when calling setExpression() with the index of current Expression
   - Throw an error if `Live2DRuntime.createModelSettings()` receives an invalid JSON
+
+<br>
+
 - Add experimental support for 4x4 mask divisions in Cubism 4
 - Add methods in ModelSettings to iterate through all defined files
   - getDefinedFiles()
