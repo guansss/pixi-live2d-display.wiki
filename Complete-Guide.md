@@ -91,7 +91,7 @@ manipulate or render this model - until the `load` event has been emitted.
 
 ```js
 // no `await` here as it's not a Promise
-const model = Live2DModel.fromSync('shizuku.model.json');
+const model = Live2DModel.fromSync('shizuku.model.json', { onError: console.warn });
 
 // these will cause errors!
 // app.stage.addChild(model);
@@ -237,7 +237,7 @@ There are two basic interactions on a Live2D model:
   });
   ```
   See [Collision Detection](http://sites.cybernoids.jp/cubism_e/modeler/models/collision/placement) for more information
-  about the hit test.
+  about the hit-testing.
 
 ### Automatically
 
@@ -344,7 +344,7 @@ model.motion('tap_body', undefined, MotionPriority.NORMAL);
 ```
 
 When a motion has been requested, and been approved to play, but meanwhile there's already a playing motion, it will not
-immediately take the place of the current motion, instead it **reserves** the place and starts to load. The current
+immediately take the place of the current motion, instead it *reserves* the place and starts to load. The current
 motion will keep playing until the reserved motion has finished loading.
 
 That said, the actual rules are more complicated, see the [State-transition Table](#state-transition-table) section for
