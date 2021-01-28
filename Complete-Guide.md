@@ -3,6 +3,7 @@
 - [Main Components](#main-components)
 - [Creating a Model](#creating-a-model)
     * [Source](#source)
+    * [Options](#options)
     * [Synchronous Creation](#synchronous-creation)
 - [Updating a Model](#updating-a-model)
     * [Automatically](#automatically)
@@ -76,6 +77,10 @@ You've probably noticed that the URL is always required, that's true, because a 
 files of a model. For example, in a model with the URL `foo/bar.model.json`, the texture image `textures/01.png` will be
 resolved to `foo/textures/01.png`.
 
+### Options
+
+The `options` is a combination of the options for multiple components, check the [Live2DFactoryOptions](https://guansss.github.io/pixi-live2d-display/interfaces/index.live2dfactoryoptions.html).
+
 ### Synchronous Creation
 
 In case you want to participate in the creation, there's a synchronous creation
@@ -85,7 +90,7 @@ This method immediately returns a `Live2DModel` instance, whose resources have *
 manipulate or render this model - until the `load` event has been emitted.
 
 ```js
-// no `await` here as it's not a promise
+// no `await` here as it's not a Promise
 const model = Live2DModel.fromSync('shizuku.model.json');
 
 // these will cause errors!
