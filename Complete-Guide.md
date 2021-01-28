@@ -19,7 +19,7 @@
     * [Motion Sync](#motion-sync)
     * [State-transition Table](#state-transition-table)
 - [Expression](#expression)
-    * [Global Configs](#global-configs)
+- [Global Configs](#global-configs)
 
 ## Main Components
 
@@ -81,7 +81,7 @@ resolved to `foo/textures/01.png`.
 In case you want to participate in the creation, there's a synchronous creation
 method: `Live2DModel.fromSync(source, options)`.
 
-This method immediately returns a `Live2DModel` instance, whose resources have not been loaded. That means you **can't**
+This method immediately returns a `Live2DModel` instance, whose resources have **not** been loaded. That means you can't
 manipulate or render this model - until the `load` event has been emitted.
 
 ```js
@@ -105,7 +105,7 @@ With this method, you're able to do extra works when certain resources have been
 const model = Live2DModel.fromSync('shizuku.model.json');
 
 model.once('settingsJSONLoaded', json => {
-    // customize the layout before they are applied to the model
+    // e.g. customize the layout before they are applied to the model
     Object.assign(json, {
         layout: {
             width: 2,
@@ -115,7 +115,7 @@ model.once('settingsJSONLoaded', json => {
 });
 
 model.once('settingsLoaded', settings => {
-    // set another URL to the model
+    // e.g. set another URL to the model
     settings.url = 'path/to/model';
 });
 ```
@@ -159,7 +159,7 @@ middlewares:  urlToJSON()     ~~>     jsonToSettings()   ~~>   setupOptionals() 
 
 ## Updating a Model
 
-To make a Live2D model "live", it needs be updated with a delta time, which is the time elapsed from last frame to this
+To make a Live2D model "live", it needs be updated with the delta time, which is the time elapsed from last frame to this
 frame, in milliseconds.
 
 ### Automatically
@@ -221,13 +221,13 @@ requestAnimationFrame(tick);
 There are two basic interactions on a Live2D model:
 
 - Focusing: the Live2D character will look at the cursor.
-- Tapping: handles the `pointerdown` event, then emits a `hit` event when any of the defined hit areas is tapped on.
+- Tapping: handles the `pointertap` event, then emits a `hit` event when any of the defined hit areas is tapped on.
 
   The `hit` event comes with an array of the names of *hit* hit areas.
   ```js
   model.on('hit', hitAreaNames => {
       if (hitAreaNames.includes('body')) {
-          console.log('hit body');
+          // the body is hit
       }
   });
   ```
@@ -280,6 +280,12 @@ you can specify another group according to the model's definition.
 model.internalModel.motionManager.groups.idle = 'main_idle';
 ```
 
+You can also specify it just when creating the model so this group can be correctly preloaded.
+
+```js
+const model = await Live2DModel.from('shizuku.model.json', { idleMotionGroup: 'main_idle' });
+```
+
 ### Preloading
 
 Motions can be preloaded to provide a seamless experience for users, but that may result in too many XHR requests that
@@ -297,7 +303,7 @@ import { MotionPreloadStrategy } from 'pixi-live2d-display';
 const model = await Live2DModel.from('shizuku.model.json', { motionPreload: MotionPreloadStrategy.NONE });
 ```
 
-### Starting motions
+### Starting Motions
 
 ```js
 // start the first motion in the "tap_body" group
@@ -318,7 +324,7 @@ A motion will be started as one of these priorities: `IDLE`, `NORMAL` and `FORCE
 - `IDLE`: Low priority. A Live2D model will typically have a set of idle motions, they will be automatically played when
   there's no other motion playing.
 - `NORMAL`: Medium priority. This is the default value if you don't provide one.
-- `FORCE`: High priority. This makes sure that the motion will **always** be played, regardless of the current priority.
+- `FORCE`: High priority. This makes sure the motion will always be played regardless of the current priority, except that it meets a race condition where a subsequent motion with the same priority is loaded before this motion.
 
 There's also a `NONE` priority which cannot be assigned to a motion, it's used to state that this model is currently not
 playing any motion.
@@ -328,6 +334,7 @@ import { MotionPriority } from 'pixi-live2d-display';
 
 model.motion('tap_body', 0, MotionPriority.NORMAL);
 
+// a random motion as normal priority
 model.motion('tap_body', undefined, MotionPriority.NORMAL);
 ```
 
@@ -340,9 +347,9 @@ all the cases.
 
 ### Sound
 
-If a sound file is specified within a motion definition, it'll be played when this motion starts to play.
+If a sound file is specified within a motion definition, it'll be played together with this motion.
 
-During this action, you can take control of all the created `<audio>` elements in `SoundManager`, like setting a global
+During the playback, you can take control of all the created `<audio>` elements in `SoundManager`, like setting a global
 volume.
 
 ```js
@@ -356,7 +363,7 @@ To handle the audios separately, you can listen to the `motionStart` event.
 ```js
 model.internalModel.motionManager.on('motionStart', (group, index, audio) => {
     if (audio) {
-        // assume that you've implemented a feature to show subtitles
+        // assume you've implemented a feature to show subtitles
         showSubtitle(group, index);
 
         audio.addEventListener('ended', () => dismissSubtitle());
@@ -368,18 +375,20 @@ model.internalModel.motionManager.on('motionStart', (group, index, audio) => {
 
 There are two parallel tasks while attempting to start a motion with sound:
 
-- Load the motion file, then play it
-- Load the sound file, then play it
+- Load the motion, then play it
+- Load the sound, then play it
 
-Typically, the playbacks of motion and its sound are supposed to start at the same time, that's what motion sync does -
+Typically, the playbacks of motion and its sound are supposed to start at the same time, that's what motion sync does:
 it defers the playbacks until the motion and sound have both been loaded.
+
+- Load the motion and sound, then play both
 
 This feature can be toggled via [global config](#global-config), by default it's enabled.
 
 ### State-transition Table
 
-This table specifies which motion will finally be played when attempting to start a motion in a particular situation,
-assuming that the loading will never fail and will be finished in a relatively short time.
+This table specifies which motion will *finally* be played when attempting to start a motion in a particular situation,
+assuming the loading will never fail and will be finished in a relatively short time.
 
 <table>
 <tr><td rowspan="2">When: :point_down:</td><th colspan="4">Start motion C as:</th></tr>
@@ -445,7 +454,7 @@ assuming that the loading will never fail and will be finished in a relatively s
 
 Expressions are managed by `ExpressionManager` in `MotionManager`.
 
-If the model has no expression defined in the model settings, the `ExpressionManager` will not be created.
+If the model has no expression defined in its settings, the `ExpressionManager` will not be created.
 
 ```javascript
 // apply the first expression
@@ -463,7 +472,7 @@ model.internalModel.motionManager.expressionManager.setExpression('smile');
 model.internalModel.motionManager.expressionManager.setRandomExpression();
 ```
 
-### Global Configs
+## Global Configs
 
 ```js
 import { config } from 'pixi-live2d-display';
@@ -476,4 +485,12 @@ config.sound = true;
 
 // defer the playbacks of a motion and its sound until both are loaded
 config.motionSync = true;
+
+// the default fade-in and fade-out durations, applied when a motion/expression doesn't have these values specified
+config.motionFadingDuration = 500;
+config.idleMotionFadingDuration = 500;
+config.expressionFadingDuration = 500;
+
+// support for 4x4 mask division in Cubism 4, which is unofficial and experimental
+config.cubism4.supportMoreMaskDivisions = true;
 ```
